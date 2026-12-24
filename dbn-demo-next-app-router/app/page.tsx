@@ -1,5 +1,4 @@
 "use client";
-import "@databrainhq/plugin/web";
 import { useEffect, useState, useCallback, useRef } from "react";
 
 declare global {
@@ -109,7 +108,13 @@ export default function Home() {
       });
       const data = await res.json();
       if (res.ok && data.configured === false) { setState("setup"); return; }
-      if (res.ok && data.guestToken) { setToken(data.guestToken); setState("ready"); return; }
+      if (res.ok && data.guestToken) {
+        // The web components need a browser and cannot run during server rendering.
+        await import("@databrainhq/plugin/web");
+        setToken(data.guestToken);
+        setState("ready");
+        return;
+      }
       setState("error");
       setError(data.error || "Failed to get guest token");
     } catch (e: any) {

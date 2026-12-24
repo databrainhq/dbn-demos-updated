@@ -4,7 +4,7 @@ Embed a Databrain dashboard with zero frameworks — just HTML, vanilla JavaScri
 
 ## Features
 
-- Zero bundler required (CDN-loaded plugin)
+- Vite development server and a CDN-loaded plugin
 - Theme toggle (light/dark/default) via CSS theme switching
 - `TOKEN_EXPIRED` server event handling
 - `createElement` pattern for programmatic dashboard creation
