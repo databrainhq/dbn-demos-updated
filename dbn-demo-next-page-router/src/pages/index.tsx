@@ -400,6 +400,7 @@ export default function Home() {
         >
           Demo user
           <select
+            id="demo-user"
             value={demoUserDraft}
             onChange={(e) => setDemoUserDraft(e.target.value)}
             style={{

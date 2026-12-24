@@ -290,6 +290,7 @@ onMounted(async () => {
         <label style="display:flex;align-items:center;gap:8px;font-size:13px;flex:1;min-width:200px;">
           <span style="white-space:nowrap;">Demo user</span>
           <select
+            id="demo-user"
             v-model="demoUser"
             style="flex:1;min-width:120px;border:1px solid #d1d5db;border-radius:4px;padding:4px 8px;font-size:13px;"
           >

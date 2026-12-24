@@ -265,6 +265,7 @@ onMount(() => {
       >
         Demo user
         <select
+          id="demo-user"
           bind:value={demoUser}
           style="border:1px solid #d1d5db;border-radius:4px;padding:4px 8px;font-size:13px;min-width:120px;"
         >

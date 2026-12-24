@@ -295,6 +295,7 @@ const App: Component = () => {
         <label style="display:flex;align-items:center;gap:6px;font-size:12px;color:#374151;">
           Demo user
           <select
+            id="demo-user"
             value={demoUserDraft() || demoUsers()?.users[0] || ""}
             onChange={(e) => setDemoUserDraft(e.currentTarget.value)}
             style="border:1px solid #d1d5db;border-radius:4px;padding:4px 8px;font-size:12px;width:140px;"

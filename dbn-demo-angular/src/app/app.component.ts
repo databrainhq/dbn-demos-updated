@@ -116,6 +116,7 @@ const ADMIN_PRESET_KEYS = Object.keys(ADMIN_THEME_PRESETS);
             <label style="font-size:12px;color:#475569;display:flex;align-items:center;gap:6px;">
               Demo user
               <select
+                id="demo-user"
                 (change)="demoUser = $any($event.target).value"
                 style="border:1px solid #d1d5db;border-radius:4px;padding:4px 8px;font-size:13px;width:140px;"
               >
