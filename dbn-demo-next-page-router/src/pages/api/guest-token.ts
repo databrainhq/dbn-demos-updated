@@ -9,7 +9,7 @@ for (const entry of (process.env.DEMO_USERS ?? 'alice:client-a,bob:client-b').sp
   const [user, tenant, extra] = entry.split(':').map((part) => part.trim());
   if (user && tenant && extra === undefined) tenantsByDemoUser.set(user, tenant);
 }
-const demoUsers = [...tenantsByDemoUser.keys()];
+const demoUsers = Array.from(tenantsByDemoUser.keys());
 
 // In a real app, read the tenant from the authenticated session here.
 function getSignedInTenant(body: { demoUser?: unknown } | null) {
