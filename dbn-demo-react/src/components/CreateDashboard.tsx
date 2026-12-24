@@ -49,15 +49,6 @@ const CreateDashboard: React.FC<CreateDashboardProps> = ({
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const generateDashboardId = (name: string): string => {
-    return name
-      .toLowerCase()
-      .replace(/[^a-z0-9\s]/g, '')
-      .replace(/\s+/g, '-')
-      .replace(/^-+|-+$/g, '')
-      + '-' + Date.now();
-  };
-
   const handleInputChange = (field: keyof FormData, value: string) => {
     setFormData(prev => ({
       ...prev,
@@ -95,8 +86,6 @@ const CreateDashboard: React.FC<CreateDashboardProps> = ({
 
     try {
       console.log('🚀 Creating dashboard with data:', formData);
-
-      const dashboardId = generateDashboardId(formData.embedName);
 
       const response = await fetch('http://localhost:3001/api/v2/create-dashboard', {
         method: 'POST',
