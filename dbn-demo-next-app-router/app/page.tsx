@@ -55,19 +55,15 @@ const ADMIN_THEME_PRESETS: Record<string, object> = {
   },
 };
 
-const defaultClientId =
-  typeof process !== "undefined"
-    ? process.env.NEXT_PUBLIC_CLIENT_ID || "default"
-    : "default";
-
 export default function Home() {
   const dashboardId = process.env.NEXT_PUBLIC_DASHBOARD_ID || "";
   const metricId = process.env.NEXT_PUBLIC_METRIC_ID || "";
 
   const dashboardRef = useRef<HTMLElement | null>(null);
 
-  const [clientId, setClientId] = useState(defaultClientId);
-  const [clientIdDraft, setClientIdDraft] = useState(defaultClientId);
+  const [demoUsers, setDemoUsers] = useState<string[]>([]);
+  const [demoUser, setDemoUser] = useState("");
+  const [demoUserDraft, setDemoUserDraft] = useState("");
 
   const [token, setToken] = useState("");
   const [state, setState] = useState<"idle" | "loading" | "setup" | "ready" | "error">("idle");
@@ -82,16 +78,34 @@ export default function Home() {
 
   const [language, setLanguage] = useState("en");
 
+  useEffect(() => {
+    const controller = new AbortController();
+    async function loadDemoUsers() {
+      try {
+        const res = await fetch("/api/guest-token", { signal: controller.signal });
+        if (!res.ok) throw new Error("Could not load demo users");
+        const { demoUsers } = await res.json();
+        if (!demoUsers.length) throw new Error("Add a demo user in .env.local");
+        setDemoUsers(demoUsers);
+        setDemoUser(demoUsers[0]);
+        setDemoUserDraft(demoUsers[0]);
+      } catch (e) {
+        if (controller.signal.aborted) return;
+        setState("error");
+        setError(e instanceof Error ? e.message : "Could not load demo users");
+      }
+    }
+    void loadDemoUsers();
+    return () => controller.abort();
+  }, []);
+
   const fetchToken = useCallback(async () => {
     setState("loading");
     try {
       const res = await fetch("/api/guest-token", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          clientId,
-          params: { dashboardAppFilters: [] },
-        }),
+        body: JSON.stringify({ demoUser }),
       });
       const data = await res.json();
       if (res.ok && data.configured === false) { setState("setup"); return; }
@@ -102,9 +116,9 @@ export default function Home() {
       setState("error");
       setError(e.message || "Connection failed");
     }
-  }, [clientId]);
+  }, [demoUser]);
 
-  useEffect(() => { fetchToken(); }, [fetchToken]);
+  useEffect(() => { if (demoUser) void fetchToken(); }, [demoUser, fetchToken]);
 
   const callEmbedFn = (fn: "onClickCreateMetric" | "onClickManageMetrics") => {
     const el = dashboardRef.current ?? document.querySelector("dbn-dashboard");
@@ -113,8 +127,7 @@ export default function Home() {
   };
 
   const handleSwitchClient = () => {
-    const next = clientIdDraft.trim() || "default";
-    setClientId(next);
+    setDemoUser(demoUserDraft);
   };
 
   if (state === "loading" || state === "idle") {
@@ -263,22 +276,22 @@ export default function Home() {
         </div>
 
         <div className="flex flex-col gap-1 flex-1 min-w-[12rem] max-w-md">
-          <span className="text-xs font-medium text-gray-500">Multi-tenant (clientId)</span>
+          <label htmlFor="demo-user" className="text-xs font-medium text-gray-500">Demo user</label>
           <div className="flex gap-2 items-center">
-            <input
-              type="text"
-              value={clientIdDraft}
-              onChange={(e) => setClientIdDraft(e.target.value)}
+            <select
+              id="demo-user"
+              value={demoUserDraft}
+              onChange={(e) => setDemoUserDraft(e.target.value)}
               className="flex-1 min-w-0 border rounded px-2 py-1 text-sm"
-              placeholder="client id"
-              aria-label="Client ID"
-            />
+            >
+              {demoUsers.map((user) => <option value={user} key={user}>{user}</option>)}
+            </select>
             <button
               type="button"
               onClick={handleSwitchClient}
               className="shrink-0 px-3 py-1.5 border border-gray-300 rounded text-sm bg-white hover:bg-gray-50"
             >
-              Switch client
+              Switch user
             </button>
           </div>
         </div>

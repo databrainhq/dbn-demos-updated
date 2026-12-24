@@ -1,13 +1,12 @@
 import { useState, useCallback } from "react";
-import { API_BASE_URL, DEFAULT_CLIENT_ID } from "./config";
+import { API_BASE_URL } from "./config";
 
 export type TokenState = "idle" | "loading" | "setup" | "ready" | "error";
 
 interface TokenOptions {
-  clientId?: string;
-  permissions?: Record<string, boolean>;
-  params?: Record<string, unknown>;
-  expiryTime?: number;
+  demoUser?: string;
+  permissionPreset?: "self-serve";
+  filterPreset?: "example";
 }
 
 export function useGuestToken() {
@@ -22,12 +21,7 @@ export function useGuestToken() {
       const res = await fetch(`${API_BASE_URL}/api/guest-token`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          clientId: opts.clientId || DEFAULT_CLIENT_ID || "default",
-          ...(opts.permissions && { permissions: opts.permissions }),
-          ...(opts.params && { params: opts.params }),
-          ...(opts.expiryTime && { expiryTime: opts.expiryTime }),
-        }),
+        body: JSON.stringify(opts),
       });
       const data = await res.json();
 

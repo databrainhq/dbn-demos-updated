@@ -3,27 +3,45 @@ import type { NextApiRequest, NextApiResponse } from 'next';
 const apiToken = process.env.DATABRAIN_API_TOKEN || process.env.DATABRAIN_SERVICE_TOKEN || '';
 const dataAppName = process.env.DATA_APP_NAME || '';
 const API_BASE_URL = process.env.DATABRAIN_API_BASE_URL || 'https://api.usedatabrain.com';
+const FRONTEND_ORIGIN = process.env.FRONTEND_ORIGIN || 'http://localhost:3000';
+const tenantsByDemoUser = new Map<string, string>();
+for (const entry of (process.env.DEMO_USERS ?? 'alice:client-a,bob:client-b').split(',')) {
+  const [user, tenant, extra] = entry.split(':').map((part) => part.trim());
+  if (user && tenant && extra === undefined) tenantsByDemoUser.set(user, tenant);
+}
+const demoUsers = [...tenantsByDemoUser.keys()];
+
+// In a real app, read the tenant from the authenticated session here.
+function getSignedInTenant(body: { demoUser?: unknown } | null) {
+  const demoUser = body?.demoUser === undefined ? demoUsers[0] : body.demoUser;
+  return typeof demoUser === 'string' ? tenantsByDemoUser.get(demoUser) : undefined;
+}
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
+  res.setHeader('Vary', 'Origin');
+  const origin = req.headers.origin;
+  if (origin === FRONTEND_ORIGIN) {
+    res.setHeader('Access-Control-Allow-Origin', FRONTEND_ORIGIN);
+    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+  }
+  if (req.method === 'OPTIONS') return res.status(204).end();
+  if (req.method === 'GET') return res.status(200).json({ demoUsers });
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
+  if (origin && origin !== FRONTEND_ORIGIN) return res.status(403).json({ error: 'Origin is not allowed' });
+
+  const clientId = getSignedInTenant(req.body);
+  if (!clientId) return res.status(400).json({ error: 'Unknown demo user' });
 
   try {
-    if (!apiToken) {
-      return res.status(200).json({ success: false, configured: false, message: 'Set DATABRAIN_API_TOKEN in .env.local' });
+    if (!apiToken || !dataAppName) {
+      return res.status(200).json({ success: false, configured: false, message: 'Set DATABRAIN_API_TOKEN and DATA_APP_NAME in .env.local' });
     }
-    const { clientId, permissions, params, expiryTime } = req.body;
-    if (!clientId) return res.status(400).json({ error: 'clientId is required' });
 
     const response = await fetch(`${API_BASE_URL}/api/v2/guest-token/create`, {
       method: 'POST',
       headers: { Authorization: `Bearer ${apiToken}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        clientId,
-        dataAppName,
-        ...(permissions && { permissions }),
-        ...(params && { params }),
-        ...(expiryTime && { expiryTime }),
-      }),
+      body: JSON.stringify({ clientId, dataAppName }),
     });
     const data = await response.json();
     if (response.ok && data.token) {

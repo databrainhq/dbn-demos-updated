@@ -1,32 +1,44 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { useState } from "react";
-import { DEFAULT_DASHBOARD_ID } from "@/lib/config";
+import { useEffect, useState } from "react";
+import { API_BASE_URL, DEFAULT_DASHBOARD_ID } from "@/lib/config";
 import { useGuestToken } from "@/lib/use-guest-token";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
 export default function MultiTenantPage() {
   const dashboardId = DEFAULT_DASHBOARD_ID;
   const { state, token, error, fetchToken } = useGuestToken();
-  const [clientId, setClientId] = useState("client-a");
-  const [filterField, setFilterField] = useState("");
-  const [filterValue, setFilterValue] = useState("");
+  const [demoUsers, setDemoUsers] = useState<string[]>([]);
+  const [demoUser, setDemoUser] = useState("");
+  const [hasFilterPreset, setHasFilterPreset] = useState(false);
+  const [useFilterPreset, setUseFilterPreset] = useState(false);
+  const [configError, setConfigError] = useState("");
 
-  const loadForClient = async () => {
-    const params: Record<string, any> = {};
-    if (filterField && filterValue && dashboardId) {
-      params.dashboardAppFilters = [{
-        dashboardId,
-        values: { [filterField]: filterValue },
-      }];
+  useEffect(() => {
+    if (!dashboardId) return;
+    const controller = new AbortController();
+    async function loadDemoUsers() {
+      try {
+        const res = await fetch(`${API_BASE_URL}/api/config/status`, { signal: controller.signal });
+        if (!res.ok) throw new Error("Could not load demo users");
+        const config = await res.json();
+        if (!config.demoUsers.length) throw new Error("Add a demo user in backend/.env");
+        setDemoUsers(config.demoUsers);
+        setDemoUser(config.demoUsers[0]);
+        setHasFilterPreset(config.hasFilterPreset);
+      } catch (e) {
+        if (!controller.signal.aborted) setConfigError(e instanceof Error ? e.message : "Could not load demo users");
+      }
     }
-    await fetchToken({
-      clientId,
-      params: Object.keys(params).length ? params : undefined,
-    });
-  };
+    void loadDemoUsers();
+    return () => controller.abort();
+  }, [dashboardId]);
+
+  const loadForUser = () => fetchToken({
+    demoUser,
+    filterPreset: useFilterPreset ? "example" : undefined,
+  });
 
   if (!dashboardId) {
     return (
@@ -56,32 +68,33 @@ export default function MultiTenantPage() {
     <div className="space-y-4">
       <Card>
         <CardHeader className="pb-3">
-          <CardTitle className="text-base">Client Switcher</CardTitle>
-          <CardDescription>Switch clients to see data isolation. Each client gets a separate guest token.</CardDescription>
+          <CardTitle className="text-base">Demo user switcher</CardTitle>
+          <CardDescription>Select a demo user to load the dashboard for their tenant.</CardDescription>
         </CardHeader>
         <CardContent>
           <div className="flex flex-wrap gap-4 items-end">
             <div className="space-y-1">
-              <Label className="text-xs">Client ID</Label>
-              <Input value={clientId} onChange={(e) => setClientId(e.target.value)} className="w-40" placeholder="client-a" />
+              <Label htmlFor="demo-user" className="text-xs">Demo user</Label>
+              <select id="demo-user" value={demoUser} onChange={(e) => setDemoUser(e.target.value)} className="block w-40 rounded-md border bg-background px-3 py-2 text-sm">
+                {demoUsers.map((user) => <option key={user} value={user}>{user}</option>)}
+              </select>
             </div>
-            <div className="space-y-1">
-              <Label className="text-xs">Filter field (optional)</Label>
-              <Input value={filterField} onChange={(e) => setFilterField(e.target.value)} className="w-40" placeholder="region" />
-            </div>
-            <div className="space-y-1">
-              <Label className="text-xs">Filter value (optional)</Label>
-              <Input value={filterValue} onChange={(e) => setFilterValue(e.target.value)} className="w-40" placeholder="North America" />
-            </div>
-            <Button onClick={loadForClient}>Load Dashboard</Button>
+            {hasFilterPreset && (
+              <label className="flex items-center gap-2 py-2 text-sm">
+                <input type="checkbox" checked={useFilterPreset} onChange={(e) => setUseFilterPreset(e.target.checked)} />
+                Apply example filter
+              </label>
+            )}
+            <Button disabled={!demoUser || state === "loading"} onClick={loadForUser}>Load dashboard</Button>
           </div>
+          {configError && <p className="mt-2 text-sm text-destructive" role="alert">{configError}</p>}
         </CardContent>
       </Card>
 
       {state === "loading" && (
         <div className="flex items-center gap-2 py-8 justify-center">
           <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-primary" />
-          <span className="text-muted-foreground">Loading for {clientId}…</span>
+          <span className="text-muted-foreground">Loading for {demoUser}…</span>
         </div>
       )}
 

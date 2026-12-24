@@ -83,12 +83,15 @@
           </select>
         </label>
         <label class="tool">
-          Client ID
-          <input type="text" id="client-id-input" class="header-input" value="default" autocomplete="off" />
+          Demo user
+          <select id="demo-user" class="header-input"></select>
         </label>
-        <input type="text" id="filter-field-input" class="header-input" placeholder="Filter field" autocomplete="off" />
-        <input type="text" id="filter-value-input" class="header-input" placeholder="Filter value" autocomplete="off" />
-        <button type="button" id="switch-client-btn">Switch client</button>
+        <label id="filter-preset-label" hidden>
+          <input type="checkbox" id="filter-preset" />
+          Apply example filter
+        </label>
+        <button type="button" id="switch-user-btn">Switch user</button>
+        <span id="switch-user-error" role="status"></span>
         <button type="button" id="btn-create-metric">Create Metric</button>
         <button type="button" id="btn-manage-metrics">Manage Metrics</button>
         <label class="tool">

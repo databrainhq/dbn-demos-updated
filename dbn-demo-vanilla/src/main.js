@@ -1,6 +1,6 @@
 const API_URL = 'http://localhost:3002';
-const DASHBOARD_ID = ''; // Set your embed ID here
-const METRIC_ID = ''; // Optional: metric embed ID for <dbn-metric> below the dashboard
+const DASHBOARD_ID = import.meta.env.VITE_DASHBOARD_ID || '';
+const METRIC_ID = import.meta.env.VITE_METRIC_ID || '';
 
 const ADMIN_THEME_PRESETS = {
   'Clean Light': {
@@ -47,15 +47,6 @@ const DASHBOARD_OPTIONS_JSON = JSON.stringify({
   disableManageMetrics: false,
 });
 
-const TOKEN_PERMISSIONS = {
-  isEnableManageMetrics: true,
-  isEnableCustomizeLayout: true,
-  isEnableUnderlyingData: true,
-  isEnableDownloadMetrics: true,
-  isShowSideBar: true,
-  isShowDashboardName: true,
-};
-
 const EMBED_BOOLEAN_ATTRS = [
   { checkboxId: 'opt-enable-download-csv', attr: 'enable-download-csv' },
   { checkboxId: 'opt-enable-email-csv', attr: 'enable-email-csv' },
@@ -95,38 +86,14 @@ function showError(message) {
   currentMetric = null;
 }
 
-function buildGuestTokenBody() {
-  const clientEl = document.getElementById('client-id-input');
-  const fieldEl = document.getElementById('filter-field-input');
-  const valueEl = document.getElementById('filter-value-input');
-  const clientId = (clientEl?.value ?? 'default').trim() || 'default';
-  const filterField = (fieldEl?.value ?? '').trim();
-  const filterValue = (valueEl?.value ?? '').trim();
-
-  const body = {
-    clientId,
-    permissions: TOKEN_PERMISSIONS,
-  };
-
-  if (filterField && filterValue && DASHBOARD_ID) {
-    body.params = {
-      dashboardAppFilters: [
-        {
-          dashboardId: DASHBOARD_ID,
-          values: { [filterField]: filterValue },
-        },
-      ],
-    };
-  }
-
-  return body;
-}
-
 async function requestGuestToken() {
   const res = await fetch(`${API_URL}/api/guest-token`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(buildGuestTokenBody()),
+    body: JSON.stringify({
+      demoUser: document.getElementById('demo-user').value,
+      filterPreset: document.getElementById('filter-preset').checked ? 'example' : undefined,
+    }),
   });
   const data = await res.json();
   return { res, data };
@@ -261,7 +228,9 @@ function renderDashboard(token, dashboardId) {
 
 async function switchClient() {
   if (!currentDashboard) return;
-  const btn = document.getElementById('switch-client-btn');
+  const btn = document.getElementById('switch-user-btn');
+  const feedback = document.getElementById('switch-user-error');
+  feedback.textContent = '';
   if (btn) btn.disabled = true;
   try {
     const { res, data } = await requestGuestToken();
@@ -270,9 +239,9 @@ async function switchClient() {
       if (currentMetric) currentMetric.setAttribute('token', data.guestToken);
       return;
     }
-    console.error(data.error || 'Failed to refresh guest token');
-  } catch (err) {
-    console.error(err.message || 'Token refresh failed');
+    feedback.textContent = data.error || 'Failed to refresh guest token';
+  } catch {
+    feedback.textContent = 'Could not refresh the guest token. Try again.';
   } finally {
     if (btn) btn.disabled = false;
   }
@@ -285,7 +254,7 @@ function bindToolbar() {
   document.getElementById('language-select')?.addEventListener('change', syncLanguage);
   document.getElementById('theme-select')?.addEventListener('change', onAdminPresetChange);
   document.getElementById('admin-theme-json')?.addEventListener('input', onAdminJsonInput);
-  document.getElementById('switch-client-btn')?.addEventListener('click', () => {
+  document.getElementById('switch-user-btn')?.addEventListener('click', () => {
     switchClient();
   });
   document.getElementById('btn-create-metric')?.addEventListener('click', () => {
@@ -299,6 +268,13 @@ function bindToolbar() {
 async function init() {
   bindToolbar();
   try {
+    const configResponse = await fetch(`${API_URL}/api/config/status`);
+    if (!configResponse.ok) throw new Error('Could not load demo users');
+    const { demoUsers, hasFilterPreset } = await configResponse.json();
+    if (!demoUsers.length) throw new Error('Add a demo user in backend/.env');
+    document.getElementById('demo-user').replaceChildren(...demoUsers.map((user) => new Option(user, user)));
+    document.getElementById('filter-preset-label').hidden = !hasFilterPreset;
+
     const { res, data } = await requestGuestToken();
 
     if (res.ok && data.configured === false) {
@@ -310,7 +286,7 @@ async function init() {
     if (res.ok && data.guestToken) {
       if (!DASHBOARD_ID) {
         showSetup(
-          'Set the <code>DASHBOARD_ID</code> constant in <code>src/main.js</code> to your embed ID. Optionally set <code>METRIC_ID</code> for a metric card.',
+          'Set <code>VITE_DASHBOARD_ID</code> in <code>.env</code> to your embed ID. Optionally set <code>VITE_METRIC_ID</code> for a metric card.',
         );
         return;
       }

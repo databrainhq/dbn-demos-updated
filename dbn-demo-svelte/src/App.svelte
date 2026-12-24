@@ -96,8 +96,8 @@ let disableFullscreen = false;
 
 let language: 'en' | 'fr' | 'de' | 'es' = 'en';
 
-let clientIdDraft = 'default';
-let activeClientId = 'default';
+let demoUsers: string[] = [];
+let demoUser = '';
 
 function installServerEventHandler() {
   (window as unknown as { databrainServerEvent?: (e: unknown) => void }).databrainServerEvent = (
@@ -118,7 +118,7 @@ async function fetchToken() {
     const res = await fetch(`${API_URL}/api/guest-token`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ clientId: activeClientId }),
+      body: JSON.stringify({ demoUser }),
     });
     const data = await res.json();
     if (res.ok && data.configured === false) {
@@ -138,11 +138,6 @@ async function fetchToken() {
   }
 }
 
-function switchClient() {
-  activeClientId = clientIdDraft.trim() || 'default';
-  fetchToken();
-}
-
 function callEmbedFunction(fn: 'onClickCreateMetric' | 'onClickManageMetrics') {
   const el = document.querySelector('dbn-dashboard');
   const inner = el?.shadowRoot?.querySelector('.dbn-dashboard') as unknown as
@@ -153,7 +148,21 @@ function callEmbedFunction(fn: 'onClickCreateMetric' | 'onClickManageMetrics') {
 
 onMount(() => {
   installServerEventHandler();
-  fetchToken();
+  async function loadDemoUsers() {
+    try {
+      const res = await fetch(`${API_URL}/api/config/status`);
+      if (!res.ok) throw new Error('Could not load demo users');
+      const config = await res.json();
+      demoUsers = config.demoUsers;
+      demoUser = demoUsers[0];
+      if (!demoUser) throw new Error('Add a demo user in backend/.env');
+      await fetchToken();
+    } catch (e) {
+      state = 'error';
+      error = e instanceof Error ? e.message : 'Could not load demo users';
+    }
+  }
+  void loadDemoUsers();
 });
 </script>
 
@@ -254,19 +263,22 @@ onMount(() => {
       <label
         style="display:flex;align-items:center;gap:6px;font-size:13px;flex-wrap:wrap;"
       >
-        Client ID
-        <input
-          type="text"
-          bind:value={clientIdDraft}
+        Demo user
+        <select
+          bind:value={demoUser}
           style="border:1px solid #d1d5db;border-radius:4px;padding:4px 8px;font-size:13px;min-width:120px;"
-        />
+        >
+          {#each demoUsers as user}
+            <option value={user}>{user}</option>
+          {/each}
+        </select>
       </label>
       <button
         type="button"
-        on:click={switchClient}
+        on:click={fetchToken}
         style="padding:4px 12px;border:1px solid #d1d5db;border-radius:4px;font-size:13px;cursor:pointer;background:#fff;"
       >
-        Switch client
+        Switch user
       </button>
 
       <button

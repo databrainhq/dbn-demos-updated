@@ -56,13 +56,13 @@ const ADMIN_PRESET_KEYS = Object.keys(ADMIN_THEME_PRESETS);
       <p style="font-size:14px;color:#666;margin-bottom:16px;">
         Set <code>DATABRAIN_API_TOKEN</code> and <code>DATA_APP_NAME</code> in <code>backend/.env</code>, then start the backend.
       </p>
-      <button (click)="fetchToken()" style="padding:8px 16px;background:#2563eb;color:white;border:none;border-radius:4px;cursor:pointer;">Check again</button>
+      <button (click)="loadDemoUsers()" style="padding:8px 16px;background:#2563eb;color:white;border:none;border-radius:4px;cursor:pointer;">Check again</button>
     </div>
 
     <div *ngIf="state === 'error'" style="max-width:400px;margin:64px auto;padding:24px;border:1px solid #e5e7eb;border-radius:8px;">
       <h2 style="font-size:18px;font-weight:600;color:#dc2626;margin-bottom:8px;">Error</h2>
       <p style="font-size:14px;color:#666;margin-bottom:16px;">{{ errorMessage }}</p>
-      <button (click)="fetchToken()" style="padding:8px 16px;background:#2563eb;color:white;border:none;border-radius:4px;cursor:pointer;">Retry</button>
+      <button (click)="loadDemoUsers()" style="padding:8px 16px;background:#2563eb;color:white;border:none;border-radius:4px;cursor:pointer;">Retry</button>
     </div>
 
     <div *ngIf="state === 'ready'" style="height:100vh;display:flex;flex-direction:column;">
@@ -114,31 +114,25 @@ const ADMIN_PRESET_KEYS = Object.keys(ADMIN_THEME_PRESETS);
           <span style="font-size:11px;color:#64748b;text-transform:uppercase;letter-spacing:0.02em;">Multi-Tenant</span>
           <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
             <label style="font-size:12px;color:#475569;display:flex;align-items:center;gap:6px;">
-              Client ID
-              <input
-                type="text"
-                [value]="clientId"
-                (input)="clientId = ($any($event.target).value)"
+              Demo user
+              <select
+                (change)="demoUser = $any($event.target).value"
                 style="border:1px solid #d1d5db;border-radius:4px;padding:4px 8px;font-size:13px;width:140px;"
-              />
+              >
+                <option *ngFor="let user of demoUsers" [value]="user" [selected]="user === demoUser">{{ user }}</option>
+              </select>
             </label>
             <button
               type="button"
               (click)="switchClient()"
               style="padding:4px 12px;background:#0f172a;color:white;border:none;border-radius:4px;font-size:13px;cursor:pointer;"
             >
-              Switch client
+              Switch user
             </button>
           </div>
-          <label style="font-size:12px;color:#475569;display:flex;flex-direction:column;gap:4px;">
-            Dashboard filters (JSON <code>params</code> for guest token)
-            <textarea
-              [value]="paramsJson"
-              (input)="paramsJson = $any($event.target).value"
-              rows="2"
-              placeholder='{"filterId": "value"}'
-              style="border:1px solid #d1d5db;border-radius:4px;padding:6px 8px;font-size:12px;font-family:monospace;width:100%;max-width:360px;resize:vertical;"
-            ></textarea>
+          <label *ngIf="hasFilterPreset" style="font-size:12px;color:#475569;">
+            <input type="checkbox" [checked]="useFilterPreset" (change)="useFilterPreset = $any($event.target).checked" />
+            Apply example filter
           </label>
         </div>
 
@@ -215,8 +209,10 @@ export class AppComponent implements OnInit, AfterViewInit {
   adminThemeError = '';
   adminPresetKeys = ADMIN_PRESET_KEYS;
   language = 'en';
-  clientId = 'default';
-  paramsJson = '';
+  demoUsers: string[] = [];
+  demoUser = '';
+  hasFilterPreset = false;
+  useFilterPreset = false;
 
   private apiUrl = 'http://localhost:3002';
 
@@ -265,10 +261,27 @@ export class AppComponent implements OnInit, AfterViewInit {
     }
   }
 
-  ngOnInit() {
+  async ngOnInit() {
     this.dashboardId = this.getQueryParam('dashboardId', '');
     this.metricId = this.getQueryParam('metricId', '');
-    this.fetchToken();
+    await this.loadDemoUsers();
+  }
+
+  async loadDemoUsers() {
+    this.state = 'loading';
+    try {
+      const res = await fetch(`${this.apiUrl}/api/config/status`);
+      if (!res.ok) throw new Error('Could not load demo users');
+      const { demoUsers, hasFilterPreset } = await res.json();
+      this.demoUsers = demoUsers;
+      this.demoUser = demoUsers[0];
+      this.hasFilterPreset = hasFilterPreset;
+      if (!this.demoUser) throw new Error('Add a demo user in backend/.env');
+      await this.fetchToken();
+    } catch (error) {
+      this.state = 'error';
+      this.errorMessage = error instanceof Error ? error.message : 'Could not load demo users';
+    }
   }
 
   ngAfterViewInit() {}
@@ -283,15 +296,14 @@ export class AppComponent implements OnInit, AfterViewInit {
 
   async fetchToken() {
     this.state = 'loading';
-    const params = this.parseParamsBody();
     try {
-      const body: Record<string, unknown> = { clientId: this.clientId || 'default' };
-      if (params !== undefined) body.params = params;
-
       const res = await fetch(`${this.apiUrl}/api/guest-token`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body),
+        body: JSON.stringify({
+          demoUser: this.demoUser,
+          filterPreset: this.useFilterPreset ? 'example' : undefined,
+        }),
       });
       const data = await res.json();
       if (res.ok && data.configured === false) { this.state = 'setup'; return; }
@@ -302,20 +314,6 @@ export class AppComponent implements OnInit, AfterViewInit {
       this.state = 'error';
       this.errorMessage = e.message || 'Connection failed';
     }
-  }
-
-  private parseParamsBody(): Record<string, unknown> | undefined {
-    const raw = this.paramsJson.trim();
-    if (!raw) return undefined;
-    try {
-      const parsed = JSON.parse(raw) as unknown;
-      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
-        return parsed as Record<string, unknown>;
-      }
-    } catch {
-      /* omit invalid params */
-    }
-    return undefined;
   }
 
   callEmbedFunction(fn: string) {

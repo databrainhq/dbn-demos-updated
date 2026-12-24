@@ -1,5 +1,5 @@
 import type { Component } from "solid-js";
-import { createResource, createSignal, Show } from "solid-js";
+import { createResource, createSignal, For, Show } from "solid-js";
 import "@databrainhq/plugin/web";
 
 type LangCode = "" | "en" | "fr" | "de" | "es";
@@ -57,12 +57,12 @@ const DASHBOARD_OPTIONS = JSON.stringify({
   disableMetricDeletion: false,
 });
 
-async function fetchGuestToken(clientId: string): Promise<FetchResult> {
+async function fetchGuestToken(demoUser: string): Promise<FetchResult> {
   try {
     const res = await fetch(`${API_URL}/api/guest-token`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ clientId }),
+      body: JSON.stringify({ demoUser }),
     });
     const data = await res.json();
     if (res.ok && data.configured === false) return { state: "setup" };
@@ -139,8 +139,19 @@ const toolbarBtnDisabled: string =
   `${toolbarBtn}opacity:0.5;cursor:not-allowed;`;
 
 const App: Component = () => {
-  const [clientKey, setClientKey] = createSignal("default");
-  const [clientInput, setClientInput] = createSignal("default");
+  const [demoUser, setDemoUser] = createSignal("");
+  const [demoUserDraft, setDemoUserDraft] = createSignal("");
+  const [demoUsers] = createResource(async () => {
+    try {
+      const res = await fetch(`${API_URL}/api/config/status`);
+      if (!res.ok) return { users: [], error: "Could not load demo users" };
+      const config: { demoUsers: string[] } = await res.json();
+      if (!config.demoUsers.length) return { users: [], error: "Add a demo user in backend/.env" };
+      return { users: config.demoUsers, error: "" };
+    } catch {
+      return { users: [], error: "Could not load demo users" };
+    }
+  });
   const [adminPreset, setAdminPreset] = createSignal("");
   const [adminThemeJsonText, setAdminThemeJsonText] = createSignal("");
   const [adminThemeError, setAdminThemeError] = createSignal("");
@@ -149,7 +160,7 @@ const App: Component = () => {
   const [enableEmailCsv, setEnableEmailCsv] = createSignal(false);
   const [disableFullscreen, setDisableFullscreen] = createSignal(false);
 
-  const [result, { refetch }] = createResource(clientKey, fetchGuestToken);
+  const [result, { refetch }] = createResource(() => demoUser() || demoUsers()?.users[0], fetchGuestToken);
 
   const handlePresetChange = (preset: string) => {
     setAdminPreset(preset);
@@ -202,9 +213,10 @@ const App: Component = () => {
   };
 
   const switchClient = () => {
-    const next = clientInput().trim() || "default";
-    if (next === clientKey()) void refetch();
-    else setClientKey(next);
+    const next = demoUserDraft() || demoUsers()?.users[0];
+    if (!next) return;
+    if (next === (demoUser() || demoUsers()?.users[0])) void refetch();
+    else setDemoUser(next);
   };
 
   const dashboardReady = () =>
@@ -281,17 +293,17 @@ const App: Component = () => {
         />
 
         <label style="display:flex;align-items:center;gap:6px;font-size:12px;color:#374151;">
-          Client ID
-          <input
-            type="text"
-            value={clientInput()}
-            onInput={(e) => setClientInput(e.currentTarget.value)}
+          Demo user
+          <select
+            value={demoUserDraft() || demoUsers()?.users[0] || ""}
+            onChange={(e) => setDemoUserDraft(e.currentTarget.value)}
             style="border:1px solid #d1d5db;border-radius:4px;padding:4px 8px;font-size:12px;width:140px;"
-            placeholder="default"
-          />
+          >
+            <For each={demoUsers()?.users}>{(user) => <option value={user}>{user}</option>}</For>
+          </select>
         </label>
-        <button type="button" onClick={() => switchClient()} style={toolbarBtn}>
-          Switch client
+        <button type="button" onClick={switchClient} disabled={!demoUsers()?.users.length || result.loading} style={toolbarBtn}>
+          Switch user
         </button>
 
         <button
@@ -316,6 +328,10 @@ const App: Component = () => {
         <div style="display:flex;align-items:center;justify-content:center;flex:1;color:#666;">
           Loading dashboard…
         </div>
+      </Show>
+
+      <Show when={demoUsers()?.error}>
+        <p role="alert" style="padding:24px;text-align:center;">{demoUsers()?.error}</p>
       </Show>
 
       <Show when={!result.loading && result()?.state === "setup"}>
