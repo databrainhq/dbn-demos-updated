@@ -32,7 +32,7 @@ Generate a guest token for embedding.
 ```
 
 The server resolves `demoUser` using `DEMO_USERS` in `backend/.env`.
-If the body does not select a demo user, the first configured user is used.
+A valid JSON object without `demoUser` uses the first configured user.
 All three fields are optional. The server defines the `self-serve` permissions
 and enables the `example` filter when the `DEMO_FILTER_*` settings are present.
 

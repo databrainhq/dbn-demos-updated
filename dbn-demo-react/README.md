@@ -103,7 +103,7 @@ Add the **Databrain MCP server** in your IDE and set the service token. Then use
 Use the **Demo user** selector to simulate sign-in with synthetic accounts.
 The server resolves each label to a tenant in `DEMO_USERS` in `backend/.env`.
 The default mapping is `alice:client-a,bob:client-b`. Set those tenant IDs to match your demo data.
-Missing, empty, non-JSON, and non-object bodies use the first configured demo user, as do JSON objects without `demoUser`, while unknown or non-string `demoUser` values return HTTP 400.
+A valid JSON object without `demoUser` uses the first configured demo user, and an explicit unknown, empty, or non-string `demoUser` returns HTTP 400.
 Set `FRONTEND_ORIGIN` if you run the frontend at a different origin.
 
 Use this selector with demo data only. In your application, replace the lookup
