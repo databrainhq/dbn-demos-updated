@@ -14,13 +14,7 @@ app.use((req, res, next) => {
   }
   next();
 });
-app.use(express.json({ strict: false }));
-app.use((error, req, _res, next) => {
-  if (error.type !== 'entity.parse.failed') return next(error);
-  // Invalid JSON has no demo user selection.
-  req.body = undefined;
-  next();
-});
+app.use(express.json());
 
 // DATABRAIN_API_TOKEN is the per-data-app token (recommended).
 // DATABRAIN_SERVICE_TOKEN also works for backward compat / MCP workflows.

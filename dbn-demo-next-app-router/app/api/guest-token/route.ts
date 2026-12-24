@@ -49,8 +49,12 @@ export async function POST(request: Request) {
   if (rejected) return rejected;
   const headers = corsHeaders(request);
 
-  const contentType = request.headers.get('content-type')?.split(';')[0].trim().toLowerCase();
-  const body = contentType === 'application/json' ? await request.json().catch(() => null) : null;
+  let body = null;
+  try {
+    if (request.body !== null) body = await request.json();
+  } catch {
+    return NextResponse.json({ error: 'Expected a JSON body' }, { status: 400, headers });
+  }
   const clientId = getSignedInTenant(body);
   if (!clientId) return NextResponse.json({ error: 'Unknown demo user' }, { status: 400, headers });
 
