@@ -29,27 +29,28 @@ function corsHeaders(request: Request): Headers {
   return headers;
 }
 
+function rejectForeignOrigin(request: Request) {
+  const origin = request.headers.get('origin');
+  if (origin !== null && origin !== FRONTEND_ORIGIN) {
+    return NextResponse.json({ error: 'Origin is not allowed' }, { status: 403, headers: corsHeaders(request) });
+  }
+}
+
 export function OPTIONS(request: Request) {
-  return new Response(null, { status: 204, headers: corsHeaders(request) });
+  return rejectForeignOrigin(request) ?? new Response(null, { status: 204, headers: corsHeaders(request) });
 }
 
 export function GET(request: Request) {
-  return NextResponse.json({ demoUsers }, { headers: corsHeaders(request) });
+  return rejectForeignOrigin(request) ?? NextResponse.json({ demoUsers }, { headers: corsHeaders(request) });
 }
 
 export async function POST(request: Request) {
+  const rejected = rejectForeignOrigin(request);
+  if (rejected) return rejected;
   const headers = corsHeaders(request);
-  const origin = request.headers.get('origin');
-  if (origin && origin !== FRONTEND_ORIGIN) {
-    return NextResponse.json({ error: 'Origin is not allowed' }, { status: 403, headers });
-  }
 
-  let body;
-  try {
-    body = await request.json();
-  } catch {
-    return NextResponse.json({ error: 'Expected a JSON body' }, { status: 400, headers });
-  }
+  const contentType = request.headers.get('content-type')?.split(';')[0].trim().toLowerCase();
+  const body = contentType === 'application/json' ? await request.json().catch(() => null) : null;
   const clientId = getSignedInTenant(body);
   if (!clientId) return NextResponse.json({ error: 'Unknown demo user' }, { status: 400, headers });
 

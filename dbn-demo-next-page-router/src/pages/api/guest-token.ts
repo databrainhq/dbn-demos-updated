@@ -17,9 +17,13 @@ function getSignedInTenant(body: { demoUser?: unknown } | null) {
   return typeof demoUser === 'string' ? tenantsByDemoUser.get(demoUser) : undefined;
 }
 
+// Parse the demo selection after the origin check, with the standard 1 MB limit.
+export const config = { api: { bodyParser: false } };
+
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
   res.setHeader('Vary', 'Origin');
   const origin = req.headers.origin;
+  if (origin !== undefined && origin !== FRONTEND_ORIGIN) return res.status(403).json({ error: 'Origin is not allowed' });
   if (origin === FRONTEND_ORIGIN) {
     res.setHeader('Access-Control-Allow-Origin', FRONTEND_ORIGIN);
     res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
@@ -28,9 +32,26 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   if (req.method === 'OPTIONS') return res.status(204).end();
   if (req.method === 'GET') return res.status(200).json({ demoUsers });
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
-  if (origin && origin !== FRONTEND_ORIGIN) return res.status(403).json({ error: 'Origin is not allowed' });
-
-  const clientId = getSignedInTenant(req.body);
+  let body: { demoUser?: unknown } | null = null;
+  const contentType = req.headers['content-type']?.split(';')[0].trim().toLowerCase();
+  if (contentType === 'application/json') {
+    const chunks: Buffer[] = [];
+    let bytes = 0;
+    for await (const chunk of req.iterator({ destroyOnReturn: false })) {
+      bytes += chunk.length;
+      if (bytes > 1024 * 1024) {
+        req.resume();
+        return res.status(413).json({ error: 'Request body is too large' });
+      }
+      chunks.push(chunk);
+    }
+    try {
+      body = JSON.parse(Buffer.concat(chunks).toString());
+    } catch {
+      // Invalid JSON has no demo user selection.
+    }
+  }
+  const clientId = getSignedInTenant(body);
   if (!clientId) return res.status(400).json({ error: 'Unknown demo user' });
 
   try {

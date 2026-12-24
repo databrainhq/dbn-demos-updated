@@ -13,7 +13,13 @@ app.use((req, res, next) => {
   }
   next();
 });
-app.use(express.json());
+app.use(express.json({ strict: false }));
+app.use((error, req, _res, next) => {
+  if (error.type !== 'entity.parse.failed') return next(error);
+  // Invalid JSON has no demo user selection.
+  req.body = undefined;
+  next();
+});
 
 const apiToken = process.env.DATABRAIN_API_TOKEN || process.env.DATABRAIN_SERVICE_TOKEN;
 const dataAppName = process.env.DATA_APP_NAME || '';

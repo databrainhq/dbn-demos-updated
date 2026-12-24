@@ -14,13 +14,20 @@ app.use((req, res, next) => {
   }
   next();
 });
-app.use(express.json());
+app.use(express.json({ strict: false }));
+app.use((error, req, _res, next) => {
+  if (error.type !== 'entity.parse.failed') return next(error);
+  // Invalid JSON has no demo user selection.
+  req.body = undefined;
+  next();
+});
 
 // DATABRAIN_API_TOKEN is the per-data-app token (recommended).
 // DATABRAIN_SERVICE_TOKEN also works for backward compat / MCP workflows.
 const apiToken = process.env.DATABRAIN_API_TOKEN || process.env.DATABRAIN_SERVICE_TOKEN || process.env.DATABRAIN_API_KEY;
 const dataAppName = process.env.DATA_APP_NAME || process.env.DATABRAIN_DATA_APP_NAME || '';
-const API_BASE_URL = process.env.DATABRAIN_API_BASE_URL || 'https://api.usedatabrain.com';
+const raw = process.env.DATABRAIN_API_BASE_URL || 'https://api.usedatabrain.com';
+const API_BASE_URL = raw.startsWith('http://localhost:') ? 'https://api.usedatabrain.com' : raw;
 const PORT = process.env.PORT || 3002;
 
 const sessionsByDemoUser = new Map();
@@ -192,17 +199,17 @@ app.post('/api/provision-dashboard', async (req, res) => {
       return res.status(400).json({ error: 'DATABRAIN_API_TOKEN not configured' });
     }
 
-    const dashboardId = process.env.DEMO_PROVISION_DASHBOARD_ID;
+    const dashboardIdPrefix = process.env.DEMO_PROVISION_DASHBOARD_ID;
     const workspaceName = process.env.DEMO_PROVISION_WORKSPACE_NAME;
     const templateDashboardId = process.env.DEMO_PROVISION_TEMPLATE_DASHBOARD_ID;
     const datamartName = process.env.DEMO_PROVISION_DATAMART_NAME;
 
-    if (!dashboardId || !workspaceName || !datamartName) {
+    if (!dashboardIdPrefix || !workspaceName || !datamartName) {
       return res.status(400).json({ error: 'Configure dashboard provisioning in backend/.env' });
     }
 
     const body = {
-      dashboardId,
+      dashboardId: `${dashboardIdPrefix}-${clientId}`,
       clientId,
       workspaceName,
       ...(templateDashboardId && { templateDashboardId }),
