@@ -10,7 +10,7 @@
     "setup": "npm install && test -f .env.local || cp .env.example .env.local && echo '\\n✅ Setup complete. Edit .env.local with your Databrain credentials, then run: npm run dev\\n'"
   },
   "dependencies": {
-    "@databrainhq/plugin": "^0.16.34",
+    "@databrainhq/plugin": "0.17.6",
     "next": "^14",
     "react": "^18",
     "react-dom": "^18"

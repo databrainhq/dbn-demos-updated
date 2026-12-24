@@ -30,7 +30,7 @@ npm run dev      # Starts backend + frontend — http://localhost:5173
 
 ## How It Works
 
-1. `index.html` — Loads plugin from `unpkg.com/@databrainhq/plugin`, includes header with theme selector
+1. `index.html` loads the pinned standalone plugin bundle from unpkg and draws the demo controls.
 2. `src/main.js` — Fetches guest token, creates `<dbn-dashboard>` element, handles theme switching
 3. `backend/server.js` — Express API for guest token generation
 

@@ -23,6 +23,6 @@
     "vite": "^4.3.9"
   },
   "dependencies": {
-    "@databrainhq/plugin": "^0.16.34"
+    "@databrainhq/plugin": "0.17.6"
   }
 }
