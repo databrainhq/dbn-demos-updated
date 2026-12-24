@@ -7,15 +7,15 @@ The most comprehensive Databrain embedding template. A multi-page React + Vite a
 - **Dashboard Embed** — `<dbn-dashboard>` with a full options panel (CSV export, fullscreen, i18n, chart settings, server events)
 - **Metric Embed** — `<dbn-metric>` cards with configurable size, renderer, variant, and filters
 - **Theming** — Live theme switcher using `theme` JSON, `theme-name` presets, and `chart-colors`
-- **Multi-Tenant** — Client switcher with `clientId`, dashboard app filters, and RLS
+- **Multi-Tenant** — Demo user switcher with server-resolved tenant IDs and an optional dashboard filter preset
 - **AI Chat & Self-Serve** — Metric creation (drag-and-drop or chat), AI pilot, imperative embed functions via shadow DOM
 - **MCP Runbooks** — Step-by-step tool chains for automated setup, branding, filters, i18n, and self-serve
 
 ## Quick Start
 
 ```bash
-git clone https://github.com/databrainhq/dbn-demo-react.git
-cd dbn-demo-react
+git clone https://github.com/databrainhq/dbn-demos-updated.git
+cd dbn-demos-updated/dbn-demo-react
 npm run setup    # Installs deps, copies .env files
 # Edit backend/.env → set DATABRAIN_API_TOKEN and DATA_APP_NAME
 # Edit .env → set VITE_DEFAULT_DASHBOARD_ID to your embed ID
@@ -41,7 +41,6 @@ Open http://localhost:5173. The app works without credentials — each page show
 |----------|----------|-------------|
 | `VITE_API_URL` | No | Backend URL (default: `http://localhost:3002`) |
 | `VITE_DATABRAIN_PLUGIN_URL` | No | Plugin base URL (default: `https://api.usedatabrain.com`) |
-| `VITE_DEFAULT_CLIENT_ID` | No | Default client ID for guest tokens (default: `default`) |
 | `VITE_DEFAULT_DASHBOARD_ID` | Yes | Dashboard embed ID from your Data App |
 | `VITE_DEFAULT_METRIC_ID` | No | Metric embed ID (for the Metric page) |
 
@@ -77,9 +76,9 @@ dbn-demo-react/
 | Method | Path | Description |
 |--------|------|-------------|
 | `GET` | `/api/config/status` | Health check — shows if API token is configured |
-| `POST` | `/api/guest-token` | Generate a guest token (accepts permissions, params, expiryTime) |
+| `POST` | `/api/guest-token` | Generate a guest token from `demoUser` and optional named presets |
 | `POST` | `/api/dashboards` | List datamarts for the configured data app |
-| `POST` | `/api/provision-dashboard` | Create a per-client dashboard (multi-tenant provisioning) |
+| `POST` | `/api/provision-dashboard` | Create a dashboard for `demoUser` using server-side provisioning settings |
 
 See [`docs/API.md`](docs/API.md) for full request/response schemas.
 
@@ -93,8 +92,30 @@ Add the **Databrain MCP server** in your IDE and set the service token. Then use
 
 ## Links
 
-- [Databrain Docs](https://docs.usedatabrain.com)
+- [Databrain Docs](https://docs.usedatabrain.com/getting-started/introduction)
 - [Production Embedding Guide](https://docs.usedatabrain.com/developer-docs/embedding-setup/step-by-step-guide)
 - [Component Options Reference](https://docs.usedatabrain.com/developer-docs/helpers/component-options-reference)
 - [Guest Token API](https://docs.usedatabrain.com/developer-docs/helpers/api-reference/token)
 - [Databrain App](https://app.usedatabrain.com)
+
+## Demo only
+
+Use the **Demo user** selector to simulate sign-in with synthetic accounts.
+The server resolves each label to a tenant in `DEMO_USERS` in `backend/.env`.
+The default mapping is `alice:client-a,bob:client-b`. Set those tenant IDs to match your demo data.
+A valid JSON object without `demoUser` uses the first configured demo user, and an explicit unknown, empty, or non-string `demoUser` returns HTTP 400.
+Set `FRONTEND_ORIGIN` if you run the frontend at a different origin.
+
+Use this selector with demo data only. In your application, replace the lookup
+with the tenant from your authenticated session and authorize access before
+issuing a token. See the [Databrain guest token guide](https://docs.usedatabrain.com/developer-docs/token).
+
+To show **Apply example filter**, set `DEMO_FILTER_DASHBOARD_ID`,
+`DEMO_FILTER_FIELD`, and `DEMO_FILTER_VALUE` in `backend/.env`.
+The browser selects the preset by name and the server builds the filter.
+
+The self-serve page uses a named permission preset defined on the server.
+If you enable dashboard provisioning, set the `DEMO_PROVISION_*` values
+in `backend/.env`. The server appends the tenant ID to the
+`DEMO_PROVISION_DASHBOARD_ID` prefix, so each tenant gets its own dashboard ID.
+In a real app, restrict provisioning to authorized users.

@@ -19,7 +19,7 @@
     "vite-plugin-solid": "^2.5.0"
   },
   "dependencies": {
-    "@databrainhq/plugin": "^0.16.34",
+    "@databrainhq/plugin": "0.17.6",
     "solid-js": "^1.6.10"
   }
 }

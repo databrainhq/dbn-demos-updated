@@ -1,8 +1,8 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { RefreshCw, Plus, BarChart3, Bug } from "lucide-react";
+import { RefreshCw, Plus, Bug } from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -80,11 +80,11 @@ const DashboardSelector: React.FC<DashboardSelectorProps> = ({
       });
 
       if (response.ok) {
-        const data = await response.json();
+        const data: { embeds?: Embed[] } = await response.json();
         console.log('✅ Embeds fetched successfully:', data);
 
         if (data.embeds && Array.isArray(data.embeds)) {
-          const processedEmbeds = data.embeds.map((embed: { embedType: string;[key: string]: unknown }) => ({
+          const processedEmbeds = data.embeds.map((embed) => ({
             ...embed,
             isDashboard: embed.embedType === 'dashboard',
             isMetric: embed.embedType === 'metric'
@@ -148,7 +148,6 @@ const DashboardSelector: React.FC<DashboardSelectorProps> = ({
   };
 
   const dashboards = embeds.filter(embed => embed.isDashboard);
-  const metrics = embeds.filter(embed => embed.isMetric);
 
   return (
     <div className="mb-6">

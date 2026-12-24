@@ -5,18 +5,6 @@ import { useGuestToken } from "@/lib/use-guest-token";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 
-const SELF_SERVE_TOKEN_OPTS = {
-  permissions: {
-    isEnableManageMetrics: true,
-    isEnableCustomizeLayout: true,
-    isEnableUnderlyingData: true,
-    isEnableDownloadMetrics: true,
-    isShowSideBar: true,
-    isShowDashboardName: true,
-  },
-  params: { userIdentifier: "demo-user-1" },
-};
-
 export default function SelfServePage() {
   const dashboardId = DEFAULT_DASHBOARD_ID;
   const { state, token, error, fetchToken } = useGuestToken();
@@ -24,7 +12,7 @@ export default function SelfServePage() {
   const [metricCreationMode, setMetricCreationMode] = useState<"DRAG_DROP" | "CHAT">("DRAG_DROP");
   const [aiPilot, setAiPilot] = useState(false);
 
-  const loadToken = () => fetchToken(SELF_SERVE_TOKEN_OPTS);
+  const loadToken = () => fetchToken({ permissionPreset: "self-serve" });
 
   useEffect(() => { loadToken(); }, [fetchToken]);
 

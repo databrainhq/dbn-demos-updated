@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { useEffect, useState } from "react";
-import { DEFAULT_METRIC_ID, DEFAULT_DASHBOARD_ID } from "@/lib/config";
+import { DEFAULT_METRIC_ID } from "@/lib/config";
 import { useGuestToken } from "@/lib/use-guest-token";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";

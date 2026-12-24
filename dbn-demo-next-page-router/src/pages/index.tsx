@@ -78,10 +78,10 @@ function callDashboardEmbedFn(fn: "onClickCreateMetric" | "onClickManageMetrics"
 export default function Home() {
   const dashboardId = process.env.NEXT_PUBLIC_DASHBOARD_ID || "";
   const metricId = process.env.NEXT_PUBLIC_METRIC_ID || "";
-  const envClientId = process.env.NEXT_PUBLIC_CLIENT_ID || "default";
 
-  const [clientId, setClientId] = useState(envClientId);
-  const [clientDraft, setClientDraft] = useState(envClientId);
+  const [demoUsers, setDemoUsers] = useState<string[]>([]);
+  const [demoUser, setDemoUser] = useState("");
+  const [demoUserDraft, setDemoUserDraft] = useState("");
   const [token, setToken] = useState("");
   const [state, setState] = useState<
     "idle" | "loading" | "setup" | "ready" | "error"
@@ -111,13 +111,34 @@ export default function Home() {
     };
   }, []);
 
+  useEffect(() => {
+    const controller = new AbortController();
+    async function loadDemoUsers() {
+      try {
+        const res = await fetch("/api/guest-token", { signal: controller.signal });
+        if (!res.ok) throw new Error("Could not load demo users");
+        const { demoUsers } = await res.json();
+        if (!demoUsers.length) throw new Error("Add a demo user in .env.local");
+        setDemoUsers(demoUsers);
+        setDemoUser(demoUsers[0]);
+        setDemoUserDraft(demoUsers[0]);
+      } catch (e) {
+        if (controller.signal.aborted) return;
+        setState("error");
+        setError(e instanceof Error ? e.message : "Could not load demo users");
+      }
+    }
+    void loadDemoUsers();
+    return () => controller.abort();
+  }, []);
+
   const fetchToken = useCallback(async () => {
     setState("loading");
     try {
       const res = await fetch("/api/guest-token", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ clientId }),
+        body: JSON.stringify({ demoUser }),
       });
       const data = await res.json();
       if (res.ok && data.configured === false) {
@@ -135,16 +156,14 @@ export default function Home() {
       setState("error");
       setError(e instanceof Error ? e.message : "Connection failed");
     }
-  }, [clientId]);
+  }, [demoUser]);
 
   useEffect(() => {
-    fetchToken();
-  }, [fetchToken]);
+    if (demoUser) void fetchToken();
+  }, [demoUser, fetchToken]);
 
   const onSwitchClient = () => {
-    const next = clientDraft.trim() || "default";
-    setClientDraft(next);
-    setClientId(next);
+    setDemoUser(demoUserDraft);
   };
 
   const resolvedAdminTheme = (() => {
@@ -379,12 +398,11 @@ export default function Home() {
             minWidth: 0,
           }}
         >
-          Client ID
-          <input
-            type="text"
-            value={clientDraft}
-            onChange={(e) => setClientDraft(e.target.value)}
-            placeholder="default"
+          Demo user
+          <select
+            id="demo-user"
+            value={demoUserDraft}
+            onChange={(e) => setDemoUserDraft(e.target.value)}
             style={{
               flex: 1,
               minWidth: 100,
@@ -393,7 +411,9 @@ export default function Home() {
               padding: "4px 8px",
               fontSize: 13,
             }}
-          />
+          >
+            {demoUsers.map((user) => <option value={user} key={user}>{user}</option>)}
+          </select>
         </label>
         <button
           type="button"
@@ -407,7 +427,7 @@ export default function Home() {
             background: "#fff",
           }}
         >
-          Switch client
+          Switch user
         </button>
 
         <button

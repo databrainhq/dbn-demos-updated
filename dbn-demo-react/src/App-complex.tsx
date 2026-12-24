@@ -304,8 +304,6 @@ function App() {
                 clientId={clientId}
                 selectedDashboardId={dashboardId}
                 onDashboardSelect={handleDashboardSelect}
-                activeTab={activeAnalyticsTab}
-                onTabChange={setActiveAnalyticsTab}
                 embedId={dashboardId}
                 autoSelectFirst={false}
                 debugInfo={{

@@ -13,8 +13,10 @@ const adminPreset = ref("");
 const adminThemeJsonText = ref("");
 const adminThemeError = ref("");
 
-const clientId = ref("default");
-const filterParamsJson = ref("");
+const demoUsers = ref<string[]>([]);
+const demoUser = ref("");
+const hasFilterPreset = ref(false);
+const useFilterPreset = ref(false);
 
 const selectedLanguage = ref<"" | "en" | "fr" | "de" | "es">("");
 
@@ -109,43 +111,16 @@ const languageAttr = computed(() =>
   selectedLanguage.value ? selectedLanguage.value : undefined
 );
 
-function parseFilterParams():
-  | Record<string, unknown>
-  | undefined
-  | null {
-  const raw = filterParamsJson.value.trim();
-  if (!raw) return undefined;
-  try {
-    const p = JSON.parse(raw) as unknown;
-    if (p && typeof p === "object" && !Array.isArray(p))
-      return p as Record<string, unknown>;
-    return null;
-  } catch {
-    return null;
-  }
-}
-
 async function fetchToken() {
-  const params = parseFilterParams();
-  if (filterParamsJson.value.trim() && params === null) {
-    state.value = "error";
-    error.value = "Invalid JSON in dashboard filter params";
-    return;
-  }
-
   state.value = "loading";
   try {
-    const body: Record<string, unknown> = {
-      clientId: clientId.value.trim() || "default",
-    };
-    if (params != null && Object.keys(params).length > 0) {
-      body.params = params;
-    }
-
     const res = await fetch(`${API_URL}/api/guest-token`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
+      body: JSON.stringify({
+        demoUser: demoUser.value,
+        filterPreset: useFilterPreset.value ? "example" : undefined,
+      }),
     });
     const data = await res.json();
     if (res.ok && data.configured === false) {
@@ -183,7 +158,21 @@ if (typeof window !== "undefined") {
   };
 }
 
-onMounted(fetchToken);
+onMounted(async () => {
+  try {
+    const res = await fetch(`${API_URL}/api/config/status`);
+    if (!res.ok) throw new Error("Could not load demo users");
+    const config = await res.json();
+    demoUsers.value = config.demoUsers;
+    demoUser.value = config.demoUsers[0];
+    hasFilterPreset.value = config.hasFilterPreset;
+    if (!demoUser.value) throw new Error("Add a demo user in backend/.env");
+    await fetchToken();
+  } catch (e) {
+    state.value = "error";
+    error.value = e instanceof Error ? e.message : "Could not load demo users";
+  }
+});
 </script>
 
 <template>
@@ -299,32 +288,28 @@ onMounted(fetchToken);
         style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;width:100%;border-top:1px solid #f3f4f6;padding-top:10px;margin-top:4px;"
       >
         <label style="display:flex;align-items:center;gap:8px;font-size:13px;flex:1;min-width:200px;">
-          <span style="white-space:nowrap;">Client ID</span>
-          <input
-            v-model="clientId"
-            type="text"
+          <span style="white-space:nowrap;">Demo user</span>
+          <select
+            id="demo-user"
+            v-model="demoUser"
             style="flex:1;min-width:120px;border:1px solid #d1d5db;border-radius:4px;padding:4px 8px;font-size:13px;"
-            placeholder="default"
-          />
+          >
+            <option v-for="user in demoUsers" :key="user" :value="user">{{ user }}</option>
+          </select>
         </label>
         <button
           type="button"
           @click="switchClient"
           style="padding:6px 14px;background:#2563eb;color:white;border:none;border-radius:4px;font-size:13px;cursor:pointer;"
         >
-          Switch client
+          Switch user
         </button>
       </div>
 
-      <div style="width:100%;font-size:12px;color:#64748b;">
-        <div style="margin-bottom:4px;">Guest token <code>params</code> (JSON, optional)</div>
-        <textarea
-          v-model="filterParamsJson"
-          rows="3"
-          style="width:100%;box-sizing:border-box;border:1px solid #d1d5db;border-radius:4px;padding:8px;font-size:12px;font-family:ui-monospace,monospace;resize:vertical;"
-          placeholder='{ "dashboardAppFilters": [] }'
-        />
-      </div>
+      <label v-if="hasFilterPreset" style="font-size:12px;color:#64748b;">
+        <input type="checkbox" v-model="useFilterPreset" />
+        Apply example filter
+      </label>
     </div>
 
     <div style="padding:8px 12px;border-bottom:1px solid #e5e7eb;background:#fff;">

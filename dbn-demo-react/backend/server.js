@@ -3,9 +3,18 @@ import 'dotenv/config';
 import express from 'express';
 import cors from 'cors';
 
+const FRONTEND_ORIGIN = process.env.FRONTEND_ORIGIN || 'http://localhost:5173';
 const app = express();
+app.use(cors({
+  origin: (origin, callback) => callback(null, origin === FRONTEND_ORIGIN),
+}));
+app.use((req, res, next) => {
+  if (req.headers.origin && req.headers.origin !== FRONTEND_ORIGIN) {
+    return res.status(403).json({ error: 'Origin is not allowed' });
+  }
+  next();
+});
 app.use(express.json());
-app.use(cors());
 
 // DATABRAIN_API_TOKEN is the per-data-app token (recommended).
 // DATABRAIN_SERVICE_TOKEN also works for backward compat / MCP workflows.
@@ -15,12 +24,41 @@ const raw = process.env.DATABRAIN_API_BASE_URL || 'https://api.usedatabrain.com'
 const API_BASE_URL = raw.startsWith('http://localhost:') ? 'https://api.usedatabrain.com' : raw;
 const PORT = process.env.PORT || 3002;
 
+const sessionsByDemoUser = new Map();
+for (const entry of (process.env.DEMO_USERS ?? 'alice:client-a,bob:client-b').split(',')) {
+  const [userIdentifier, clientId, extra] = entry.split(':').map((part) => part.trim());
+  if (userIdentifier && clientId && extra === undefined) {
+    sessionsByDemoUser.set(userIdentifier, { clientId, userIdentifier });
+  }
+}
+const demoUsers = [...sessionsByDemoUser.keys()];
+const filterDashboardId = process.env.DEMO_FILTER_DASHBOARD_ID;
+const filterField = process.env.DEMO_FILTER_FIELD;
+const filterValue = process.env.DEMO_FILTER_VALUE;
+const hasFilterPreset = Boolean(filterDashboardId && filterField && filterValue);
+const selfServePermissions = {
+  isEnableManageMetrics: true,
+  isEnableCustomizeLayout: true,
+  isEnableUnderlyingData: true,
+  isEnableDownloadMetrics: true,
+  isShowSideBar: true,
+  isShowDashboardName: true,
+};
+
+// In a real app, read the tenant from the authenticated session here.
+function getDemoSession(req) {
+  const demoUser = req.body?.demoUser;
+  return sessionsByDemoUser.get(demoUser === undefined ? demoUsers[0] : demoUser);
+}
+
 // ---------------------------------------------------------------------------
 // GET /api/config/status — health check
 // ---------------------------------------------------------------------------
 app.get('/api/config/status', (_req, res) => {
   res.json({
     isConfigured: !!apiToken && !!dataAppName,
+    demoUsers,
+    hasFilterPreset,
     hasApiToken: !!apiToken,
     hasDataAppName: !!dataAppName,
     apiBaseUrl: API_BASE_URL,
@@ -40,28 +78,41 @@ app.get('/api/config/status', (_req, res) => {
 //           permissions, expiryTime, datasourceName
 // ---------------------------------------------------------------------------
 app.post('/api/guest-token', async (req, res) => {
+  const session = getDemoSession(req);
+  if (!session) return res.status(400).json({ error: 'Unknown demo user' });
+  const { clientId } = session;
+
+  const filterPreset = req.body?.filterPreset;
+  if (filterPreset !== undefined && (filterPreset !== 'example' || !hasFilterPreset)) {
+    return res.status(400).json({ error: 'Unknown demo filter preset' });
+  }
+
+  const permissionPreset = req.body?.permissionPreset;
+  if (permissionPreset !== undefined && permissionPreset !== 'self-serve') {
+    return res.status(400).json({ error: 'Unknown demo permission preset' });
+  }
+
   try {
-    if (!apiToken) {
+    if (!apiToken || !dataAppName) {
       return res.status(200).json({
         success: false,
         configured: false,
-        message: 'Set DATABRAIN_API_TOKEN in backend/.env to generate guest tokens.',
+        message: 'Set DATABRAIN_API_TOKEN and DATA_APP_NAME in backend/.env to generate guest tokens.',
       });
     }
 
-    const { clientId, permissions, params, expiryTime, datasourceName } = req.body;
-
-    if (!clientId) {
-      return res.status(400).json({ error: 'clientId is required' });
+    const params = {};
+    if (permissionPreset === 'self-serve') {
+      params.userIdentifier = session.userIdentifier;
     }
-
+    if (filterPreset === 'example') {
+      params.dashboardAppFilters = [{ dashboardId: filterDashboardId, values: { [filterField]: filterValue } }];
+    }
     const body = {
       clientId,
-      dataAppName: dataAppName || req.body.dataAppName,
-      ...(permissions && { permissions }),
-      ...(params && { params }),
-      ...(expiryTime && { expiryTime }),
-      ...(datasourceName && { datasourceName }),
+      dataAppName,
+      ...(permissionPreset === 'self-serve' && { permissions: selfServePermissions }),
+      ...(Object.keys(params).length > 0 && { params }),
     };
 
     const response = await fetch(`${API_BASE_URL}/api/v2/guest-token/create`, {
@@ -101,7 +152,7 @@ app.post('/api/guest-token', async (req, res) => {
 // In practice, list the embeds from your data app to find dashboard IDs.
 // MCP equivalent: list_dashboards
 // ---------------------------------------------------------------------------
-app.post('/api/dashboards', async (req, res) => {
+app.post('/api/dashboards', async (_req, res) => {
   try {
     if (!apiToken) {
       return res.status(400).json({ error: 'DATABRAIN_API_TOKEN not configured' });
@@ -133,35 +184,41 @@ app.post('/api/dashboards', async (req, res) => {
 // Multi-tenant use case: clone a template dashboard for each client.
 // ---------------------------------------------------------------------------
 app.post('/api/provision-dashboard', async (req, res) => {
+  const session = getDemoSession(req);
+  if (!session) return res.status(400).json({ error: 'Unknown demo user' });
+  const { clientId } = session;
+
   try {
     if (!apiToken) {
       return res.status(400).json({ error: 'DATABRAIN_API_TOKEN not configured' });
     }
 
-    const { dashboardId, clientId, workspaceName, templateDashboardId, accessSettings } = req.body;
+    const dashboardIdPrefix = process.env.DEMO_PROVISION_DASHBOARD_ID;
+    const workspaceName = process.env.DEMO_PROVISION_WORKSPACE_NAME;
+    const templateDashboardId = process.env.DEMO_PROVISION_TEMPLATE_DASHBOARD_ID;
+    const datamartName = process.env.DEMO_PROVISION_DATAMART_NAME;
 
-    if (!dashboardId || !clientId || !workspaceName) {
-      return res.status(400).json({ error: 'dashboardId, clientId, and workspaceName are required' });
+    if (!dashboardIdPrefix || !workspaceName || !datamartName) {
+      return res.status(400).json({ error: 'Configure dashboard provisioning in backend/.env' });
     }
 
     const body = {
-      dashboardId,
+      dashboardId: `${dashboardIdPrefix}-${clientId}`,
       clientId,
       workspaceName,
       ...(templateDashboardId && { templateDashboardId }),
       accessSettings: {
-        datamartName: accessSettings?.datamartName || '',
-        isAllowMetricCreation: accessSettings?.isAllowMetricCreation ?? true,
-        isAllowMetricUpdate: accessSettings?.isAllowMetricUpdate ?? true,
-        isAllowMetricDeletion: accessSettings?.isAllowMetricDeletion ?? false,
-        isAllowMetricLayoutChange: accessSettings?.isAllowMetricLayoutChange ?? true,
-        isAllowManageMetrics: accessSettings?.isAllowManageMetrics ?? true,
-        isAllowUnderlyingData: accessSettings?.isAllowUnderlyingData ?? false,
-        isAllowEmailReports: accessSettings?.isAllowEmailReports ?? false,
-        isAllowCreateDashboardView: accessSettings?.isAllowCreateDashboardView ?? true,
-        isAllowAiPilot: accessSettings?.isAllowAiPilot ?? false,
-        metricCreationMode: accessSettings?.metricCreationMode || 'DRAG_DROP',
-        ...accessSettings,
+        datamartName,
+        isAllowMetricCreation: true,
+        isAllowMetricUpdate: true,
+        isAllowMetricDeletion: false,
+        isAllowMetricLayoutChange: true,
+        isAllowManageMetrics: true,
+        isAllowUnderlyingData: false,
+        isAllowEmailReports: false,
+        isAllowCreateDashboardView: true,
+        isAllowAiPilot: false,
+        metricCreationMode: 'DRAG_DROP',
       },
     };
 
