@@ -14,8 +14,8 @@ The most comprehensive Databrain embedding template. A multi-page React + Vite a
 ## Quick Start
 
 ```bash
-git clone https://github.com/databrainhq/dbn-demo-react.git
-cd dbn-demo-react
+git clone https://github.com/databrainhq/dbn-demos-updated.git
+cd dbn-demos-updated/dbn-demo-react
 npm run setup    # Installs deps, copies .env files
 # Edit backend/.env → set DATABRAIN_API_TOKEN and DATA_APP_NAME
 # Edit .env → set VITE_DEFAULT_DASHBOARD_ID to your embed ID
@@ -76,9 +76,9 @@ dbn-demo-react/
 | Method | Path | Description |
 |--------|------|-------------|
 | `GET` | `/api/config/status` | Health check — shows if API token is configured |
-| `POST` | `/api/guest-token` | Generate a guest token (accepts permissions, params, expiryTime) |
+| `POST` | `/api/guest-token` | Generate a guest token from `demoUser` and optional named presets |
 | `POST` | `/api/dashboards` | List datamarts for the configured data app |
-| `POST` | `/api/provision-dashboard` | Create a per-client dashboard (multi-tenant provisioning) |
+| `POST` | `/api/provision-dashboard` | Create a dashboard for `demoUser` using server-side provisioning settings |
 
 See [`docs/API.md`](docs/API.md) for full request/response schemas.
 
@@ -92,7 +92,7 @@ Add the **Databrain MCP server** in your IDE and set the service token. Then use
 
 ## Links
 
-- [Databrain Docs](https://docs.usedatabrain.com)
+- [Databrain Docs](https://docs.usedatabrain.com/getting-started/introduction)
 - [Production Embedding Guide](https://docs.usedatabrain.com/developer-docs/embedding-setup/step-by-step-guide)
 - [Component Options Reference](https://docs.usedatabrain.com/developer-docs/helpers/component-options-reference)
 - [Guest Token API](https://docs.usedatabrain.com/developer-docs/helpers/api-reference/token)
@@ -103,6 +103,7 @@ Add the **Databrain MCP server** in your IDE and set the service token. Then use
 Use the **Demo user** selector to simulate sign-in with synthetic accounts.
 The server resolves each label to a tenant in `DEMO_USERS` in `backend/.env`.
 The default mapping is `alice:client-a,bob:client-b`. Set those tenant IDs to match your demo data.
+Missing, empty, non-JSON, and non-object bodies use the first configured demo user, as do JSON objects without `demoUser`, while unknown or non-string `demoUser` values return HTTP 400.
 Set `FRONTEND_ORIGIN` if you run the frontend at a different origin.
 
 Use this selector with demo data only. In your application, replace the lookup
@@ -115,4 +116,6 @@ The browser selects the preset by name and the server builds the filter.
 
 The self-serve page uses a named permission preset defined on the server.
 If you enable dashboard provisioning, set the `DEMO_PROVISION_*` values
-in `backend/.env`. In a real app, restrict provisioning to authorized users.
+in `backend/.env`. The server appends the tenant ID to the
+`DEMO_PROVISION_DASHBOARD_ID` prefix, so each tenant gets its own dashboard ID.
+In a real app, restrict provisioning to authorized users.

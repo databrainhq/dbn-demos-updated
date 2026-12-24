@@ -12,8 +12,8 @@ Embed a Databrain dashboard with zero frameworks — just HTML, vanilla JavaScri
 ## Quick Start
 
 ```bash
-git clone https://github.com/databrainhq/dbn-demo-vanilla.git
-cd dbn-demo-vanilla
+git clone https://github.com/databrainhq/dbn-demos-updated.git
+cd dbn-demos-updated/dbn-demo-vanilla
 npm run setup    # Installs deps, copies backend/.env
 # Edit backend/.env → set DATABRAIN_API_TOKEN and DATA_APP_NAME
 # Copy .env.example to .env and set VITE_DASHBOARD_ID
@@ -36,14 +36,15 @@ npm run dev      # Starts backend + frontend — http://localhost:5173
 
 ## Links
 
-- [Databrain Docs](https://docs.usedatabrain.com)
-- [Web Component Quick Start](https://docs.usedatabrain.com/guides/web-components/quick-start)
+- [Databrain Docs](https://docs.usedatabrain.com/getting-started/introduction)
+- [Embedding setup guide](https://docs.usedatabrain.com/developer-docs/embedding-setup/step-by-step-guide)
 
 ## Demo only
 
 Use the **Demo user** selector to simulate sign-in with synthetic accounts.
 The server resolves each label to a tenant in `DEMO_USERS` in `backend/.env`.
 The default mapping is `alice:client-a,bob:client-b`. Set those tenant IDs to match your demo data.
+Missing, empty, non-JSON, and non-object bodies use the first configured demo user, as do JSON objects without `demoUser`, while unknown or non-string `demoUser` values return HTTP 400.
 Set `FRONTEND_ORIGIN` if you run the frontend at a different origin.
 
 Use this selector with demo data only. In your application, replace the lookup

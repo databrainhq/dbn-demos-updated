@@ -10,7 +10,7 @@ Check if the backend is configured.
 
 **Response:**
 ```json
-{ "isConfigured": true, "hasApiToken": true, "hasDataAppName": true, "apiBaseUrl": "https://api.usedatabrain.com" }
+{ "isConfigured": true, "hasApiToken": true, "hasDataAppName": true, "demoUsers": ["alice", "bob"], "hasFilterPreset": true, "apiBaseUrl": "https://api.usedatabrain.com" }
 ```
 
 ---
@@ -25,37 +25,25 @@ Generate a guest token for embedding.
 **Request body:**
 ```json
 {
-  "clientId": "user-123",
-  "permissions": {
-    "isEnableManageMetrics": false,
-    "isEnableCustomizeLayout": false,
-    "isEnableUnderlyingData": false,
-    "isEnableDownloadMetrics": false,
-    "isShowSideBar": true,
-    "isShowDashboardName": true
-  },
-  "params": {
-    "appFilters": [{ "metricId": "metric-1", "values": { "country": "USA" } }],
-    "dashboardAppFilters": [{ "dashboardId": "dash-1", "values": { "region": "North America" } }],
-    "rlsSettings": [{ "metricId": "metric-1", "values": { "tenant_id": "abc" } }],
-    "hideDashboardFilters": ["internal_filter"],
-    "userIdentifier": "unique-user-id"
-  },
-  "expiryTime": 3600000,
-  "datasourceName": "my-datasource"
+  "demoUser": "alice",
+  "permissionPreset": "self-serve",
+  "filterPreset": "example"
 }
 ```
 
-Only `clientId` is required. All other fields are optional.
+The server resolves `demoUser` using `DEMO_USERS` in `backend/.env`.
+If the body does not select a demo user, the first configured user is used.
+All three fields are optional. The server defines the `self-serve` permissions
+and enables the `example` filter when the `DEMO_FILTER_*` settings are present.
 
 **Success response:**
 ```json
-{ "success": true, "guestToken": "uuid-token-here", "clientId": "user-123" }
+{ "success": true, "guestToken": "uuid-token-here", "clientId": "client-a" }
 ```
 
 **Unconfigured response:**
 ```json
-{ "success": false, "configured": false, "message": "Set DATABRAIN_API_TOKEN in backend/.env" }
+{ "success": false, "configured": false, "message": "Set DATABRAIN_API_TOKEN and DATA_APP_NAME in backend/.env to generate guest tokens." }
 ```
 
 ---
@@ -83,23 +71,16 @@ Create a per-client dashboard (multi-tenant provisioning).
 **Request body:**
 ```json
 {
-  "dashboardId": "client-abc-analytics",
-  "clientId": "abc",
-  "workspaceName": "my-workspace",
-  "templateDashboardId": "master-template",
-  "accessSettings": {
-    "datamartName": "my-datamart",
-    "isAllowMetricCreation": true,
-    "isAllowMetricUpdate": true,
-    "isAllowManageMetrics": true,
-    "isAllowUnderlyingData": false,
-    "isAllowAiPilot": false,
-    "metricCreationMode": "DRAG_DROP"
-  }
+  "demoUser": "alice"
 }
 ```
 
-`dashboardId`, `clientId`, and `workspaceName` are required.
+The server takes the workspace, datamart, and optional template from the
+`DEMO_PROVISION_*` settings in `backend/.env`. It sets the access settings and
+appends the tenant ID to the `DEMO_PROVISION_DASHBOARD_ID` prefix. For example,
+with `demo-dashboard` as the prefix, Alice's dashboard ID is
+`demo-dashboard-client-a`. Provisioning the same tenant again uses the same ID
+and returns the upstream duplicate-ID error if the dashboard already exists.
 
 **Response:** Proxied from Databrain API.
 
@@ -115,6 +96,7 @@ All endpoints may return:
 
 | Status | Cause |
 |--------|-------|
-| 400 | Missing required fields or invalid parameters |
+| 400 | Unknown or invalid demo user, unknown preset, missing configuration, or invalid upstream parameters |
+| 403 | Request origin differs from `FRONTEND_ORIGIN` |
 | 401 | Invalid or expired API token |
 | 500 | Failed to connect to Databrain API |
